@@ -1,0 +1,431 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QR Studio</title>
+
+<style>
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    min-height: 100vh;
+    background: #0B1220;
+    color: white;
+    font-family: Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+}
+
+.container {
+    width: 100%;
+    max-width: 440px;
+    background: #111827;
+    border: 1px solid #273449;
+    border-radius: 22px;
+    padding: 30px;
+    text-align: center;
+}
+
+h1 {
+    color: #3B82F6;
+    margin-bottom: 10px;
+}
+
+p {
+    color: #94A3B8;
+    margin-bottom: 25px;
+}
+
+input {
+    width: 100%;
+    padding: 14px;
+    margin-bottom: 15px;
+    background: #0B1220;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    color: white;
+}
+
+input[type="file"] {
+    font-size: 13px;
+}
+
+/* Color picker */
+.color-label {
+    display: block;
+    text-align: left;
+    color: #94A3B8;
+    font-size: 14px;
+    margin-bottom: 8px;
+}
+
+input[type="color"] {
+    height: 48px;
+    padding: 5px;
+    cursor: pointer;
+}
+
+button {
+    width: 100%;
+    padding: 14px;
+    background: #3B82F6;
+    color: white;
+    border: none;
+    border-radius: 10px;
+    font-weight: bold;
+    cursor: pointer;
+    margin-top: 10px;
+}
+
+button:hover {
+    background: #2563EB;
+}
+
+#preview {
+    margin-top: 25px;
+}
+
+#finalQR {
+    width: 300px;
+    max-width: 100%;
+    background: white;
+    padding: 8px;
+    border-radius: 12px;
+    margin: auto;
+}
+
+#finalQR canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.download {
+    background: #8B5CF6;
+}
+
+#status {
+    margin-top: 15px;
+    font-size: 13px;
+    color: #94A3B8;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>QR STUDIO</h1>
+    <p>QR Code with your profile picture</p>
+
+    <input
+        type="url"
+        id="urlInput"
+        placeholder="Enter your URL..."
+    >
+
+    <input
+        type="text"
+        id="usernameInput"
+        placeholder="Enter profile username..."
+    >
+
+    <input
+        type="file"
+        id="imageInput"
+        accept="image/*"
+    >
+
+    <label class="color-label" for="qrColor">
+        Choose QR and Text Color
+    </label>
+
+    <input
+        type="color"
+        id="qrColor"
+        value="#000000"
+        title="Choose QR Color"
+    >
+
+    <button onclick="generateQR()">
+        Generate QR Code
+    </button>
+
+    <div id="preview" style="display:none">
+
+        <div id="finalQR"></div>
+
+        <button class="download" onclick="downloadQR()">
+            Download PNG
+        </button>
+
+        <button onclick="createAnother()" style="background:#334155;">
+            Create Another
+        </button>
+
+    </div>
+
+    <div id="status">Ready!</div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<script>
+
+let finalCanvas = null;
+
+function getWebsiteName(url) {
+
+    const host = new URL(url).hostname
+        .replace(/^www\./, "")
+        .toLowerCase();
+
+    const sites = {
+        "facebook.com": "Facebook",
+        "instagram.com": "Instagram",
+        "tiktok.com": "TikTok",
+        "youtube.com": "YouTube",
+        "youtu.be": "YouTube",
+        "x.com": "X",
+        "twitter.com": "X",
+        "linkedin.com": "LinkedIn",
+        "github.com": "GitHub",
+        "reddit.com": "Reddit",
+        "pinterest.com": "Pinterest",
+        "snapchat.com": "Snapchat",
+        "telegram.me": "Telegram",
+        "t.me": "Telegram",
+        "discord.com": "Discord",
+        "twitch.tv": "Twitch",
+        "threads.net": "Threads"
+    };
+
+    for (const domain in sites) {
+        if (host === domain || host.endsWith("." + domain)) {
+            return sites[domain];
+        }
+    }
+
+    return host.split(".")[0]
+        .replace(/[-_]/g, " ")
+        .replace(/\b\w/g, c => c.toUpperCase());
+}
+
+function generateQR() {
+
+    const url = document.getElementById("urlInput").value.trim();
+
+    const username = document.getElementById("usernameInput").value.trim();
+
+    const imageFile = document.getElementById("imageInput").files[0];
+
+    const selectedColor = document.getElementById("qrColor").value;
+
+    const status = document.getElementById("status");
+
+    if (!url) {
+        status.textContent = "Enter a URL first!";
+        return;
+    }
+
+    let parsedURL;
+
+    try {
+        parsedURL = new URL(url);
+
+        if (!["http:", "https:"].includes(parsedURL.protocol)) {
+            throw new Error();
+        }
+
+    } catch {
+        status.textContent = "Enter a valid URL!";
+        return;
+    }
+
+    if (!imageFile) {
+        status.textContent = "Choose a profile picture!";
+        return;
+    }
+
+    if (!imageFile.type.startsWith("image/")) {
+        status.textContent = "Please choose an image file!";
+        return;
+    }
+
+    const websiteName = getWebsiteName(url);
+
+    const profileName = username || "Profile";
+
+    const reader = new FileReader();
+
+    reader.onload = function(event) {
+
+        const profile = new Image();
+
+        profile.onload = function() {
+
+            const qrContainer = document.createElement("div");
+
+            new QRCode(qrContainer, {
+                text: url,
+                width: 600,
+                height: 600,
+                colorDark: selectedColor,
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.H
+            });
+
+            setTimeout(() => {
+
+                const qrCanvas = qrContainer.querySelector("canvas");
+
+                if (!qrCanvas) {
+                    status.textContent = "QR generation failed!";
+                    return;
+                }
+
+                const canvas = document.createElement("canvas");
+
+                canvas.width = 600;
+                canvas.height = 690;
+
+                const ctx = canvas.getContext("2d");
+
+                // White background
+                ctx.fillStyle = "#ffffff";
+                ctx.fillRect(0, 0, 600, 690);
+
+                // Website name
+                ctx.fillStyle = selectedColor;
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+
+                ctx.font = "bold 32px Arial";
+                ctx.fillText(websiteName, 300, 35);
+
+                // Username
+                ctx.font = "bold 21px Arial";
+
+                let displayName = profileName;
+
+                while (
+                    ctx.measureText(displayName).width > 540 &&
+                    displayName.length > 10
+                ) {
+                    displayName = displayName.slice(0, -1);
+                }
+
+                if (displayName !== profileName) {
+                    displayName += "...";
+                }
+
+                ctx.fillText(displayName, 300, 72);
+
+                // Light divider
+                ctx.save();
+                ctx.globalAlpha = 0.25;
+                ctx.fillStyle = selectedColor;
+                ctx.fillRect(150, 84, 300, 2);
+                ctx.restore();
+
+                // QR Code
+                ctx.drawImage(qrCanvas, 0, 90, 600, 600);
+
+                // White circle behind picture
+                ctx.fillStyle = "#ffffff";
+                ctx.beginPath();
+                ctx.arc(300, 390, 66, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Circular profile image
+                ctx.save();
+
+                ctx.beginPath();
+                ctx.arc(300, 390, 56, 0, Math.PI * 2);
+                ctx.clip();
+
+                // Crop image to fill circle
+                const cropSize = Math.min(profile.width, profile.height);
+
+                const sx = (profile.width - cropSize) / 2;
+                const sy = (profile.height - cropSize) / 2;
+
+                ctx.drawImage(
+                    profile,
+                    sx, sy, cropSize, cropSize,
+                    244, 334, 112, 112
+                );
+
+                ctx.restore();
+
+                finalCanvas = canvas;
+
+                const finalQR = document.getElementById("finalQR");
+
+                finalQR.innerHTML = "";
+                finalQR.appendChild(canvas);
+
+                document.getElementById("preview").style.display = "block";
+
+                status.textContent = "QR Code created successfully!";
+
+            }, 100);
+
+        };
+
+        profile.onerror = function() {
+            status.textContent = "Could not load the image!";
+        };
+
+        profile.src = event.target.result;
+
+    };
+
+    reader.readAsDataURL(imageFile);
+}
+
+function downloadQR() {
+
+    if (!finalCanvas) return;
+
+    const link = document.createElement("a");
+
+    link.download = "My-QR-Code.png";
+
+    link.href = finalCanvas.toDataURL("image/png");
+
+    link.click();
+
+}
+
+// Create Another QR Code
+function createAnother() {
+
+    document.getElementById("urlInput").value = "";
+    document.getElementById("usernameInput").value = "";
+    document.getElementById("imageInput").value = "";
+
+    document.getElementById("preview").style.display = "none";
+
+    document.getElementById("finalQR").innerHTML = "";
+
+    document.getElementById("status").textContent = "Ready!";
+
+    finalCanvas = null;
+}
+
+</script>
+
+</body>
+</html>
+
