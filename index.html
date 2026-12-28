@@ -4,6 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0B1220">
 <title>QR Studio</title>
 
 <style>
@@ -15,13 +16,14 @@
 
 body {
     min-height: 100vh;
+    min-height: 100dvh;
     background: #0B1220;
     color: white;
     font-family: Arial, sans-serif;
     display: flex;
     justify-content: center;
     align-items: center;
-    padding: 20px;
+    padding: 24px 16px;
 }
 
 .container {
@@ -30,35 +32,46 @@ body {
     background: #111827;
     border: 1px solid #273449;
     border-radius: 22px;
-    padding: 30px;
+    padding: clamp(18px, 5vw, 30px);
     text-align: center;
 }
 
 h1 {
     color: #3B82F6;
     margin-bottom: 10px;
+    font-size: clamp(24px, 5vw, 32px);
 }
 
 p {
     color: #94A3B8;
     margin-bottom: 25px;
+    font-size: clamp(13px, 3vw, 15px);
+    line-height: 1.5;
 }
 
 input {
+    display: block;
     width: 100%;
+    min-width: 0;
     padding: 14px;
     margin-bottom: 15px;
     background: #0B1220;
     border: 1px solid #334155;
     border-radius: 10px;
     color: white;
+    font-size: 16px;
+}
+
+input:focus {
+    outline: 2px solid #3B82F6;
+    outline-offset: 2px;
 }
 
 input[type="file"] {
     font-size: 13px;
+    max-width: 100%;
 }
 
-/* Color picker */
 .color-label {
     display: block;
     text-align: left;
@@ -75,18 +88,27 @@ input[type="color"] {
 
 button {
     width: 100%;
+    min-height: 48px;
     padding: 14px;
     background: #3B82F6;
     color: white;
     border: none;
     border-radius: 10px;
+    font-size: 15px;
     font-weight: bold;
     cursor: pointer;
     margin-top: 10px;
+    touch-action: manipulation;
+    transition: background 0.2s ease;
 }
 
 button:hover {
     background: #2563EB;
+}
+
+button:focus-visible {
+    outline: 2px solid white;
+    outline-offset: 3px;
 }
 
 #preview {
@@ -94,12 +116,13 @@ button:hover {
 }
 
 #finalQR {
-    width: 300px;
-    max-width: 100%;
+    width: 100%;
+    max-width: 300px;
     background: white;
     padding: 8px;
     border-radius: 12px;
     margin: auto;
+    overflow: hidden;
 }
 
 #finalQR canvas {
@@ -112,10 +135,58 @@ button:hover {
     background: #8B5CF6;
 }
 
+.download:hover {
+    background: #7C3AED;
+}
+
 #status {
     margin-top: 15px;
     font-size: 13px;
     color: #94A3B8;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+/* Tablet */
+@media (min-width: 600px) {
+    .container {
+        max-width: 460px;
+    }
+}
+
+/* Small phones */
+@media (max-width: 380px) {
+    body {
+        padding: 12px;
+    }
+
+    .container {
+        padding: 18px 14px;
+        border-radius: 16px;
+    }
+
+    input {
+        padding: 12px;
+    }
+
+    button {
+        padding: 12px;
+        font-size: 14px;
+    }
+}
+
+/* Short screens */
+@media (max-height: 600px) {
+    body {
+        align-items: flex-start;
+    }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    button {
+        transition: none;
+    }
 }
 </style>
 </head>
@@ -131,12 +202,14 @@ button:hover {
         type="url"
         id="urlInput"
         placeholder="Enter your URL..."
+        autocomplete="url"
     >
 
     <input
         type="text"
         id="usernameInput"
         placeholder="Enter profile username..."
+        autocomplete="off"
     >
 
     <input
@@ -174,7 +247,7 @@ button:hover {
 
     </div>
 
-    <div id="status">Ready!</div>
+    <div id="status" role="status" aria-live="polite">Ready!</div>
 
 </div>
 
@@ -224,13 +297,9 @@ function getWebsiteName(url) {
 function generateQR() {
 
     const url = document.getElementById("urlInput").value.trim();
-
     const username = document.getElementById("usernameInput").value.trim();
-
     const imageFile = document.getElementById("imageInput").files[0];
-
     const selectedColor = document.getElementById("qrColor").value;
-
     const status = document.getElementById("status");
 
     if (!url) {
@@ -262,11 +331,21 @@ function generateQR() {
         return;
     }
 
-    const websiteName = getWebsiteName(url);
+    if (typeof QRCode === "undefined") {
+        status.textContent = "QR library could not load. Check your internet connection.";
+        return;
+    }
 
+    const websiteName = getWebsiteName(url);
     const profileName = username || "Profile";
 
+    status.textContent = "Creating your QR Code...";
+
     const reader = new FileReader();
+
+    reader.onerror = function() {
+        status.textContent = "Could not read the selected image!";
+    };
 
     reader.onload = function(event) {
 
@@ -301,7 +380,6 @@ function generateQR() {
 
                 const ctx = canvas.getContext("2d");
 
-                // White background
                 ctx.fillStyle = "#ffffff";
                 ctx.fillRect(0, 0, 600, 690);
 
@@ -311,7 +389,7 @@ function generateQR() {
                 ctx.textBaseline = "middle";
 
                 ctx.font = "bold 32px Arial";
-                ctx.fillText(websiteName, 300, 35);
+                ctx.fillText(websiteName, 300, 35, 560);
 
                 // Username
                 ctx.font = "bold 21px Arial";
@@ -329,9 +407,9 @@ function generateQR() {
                     displayName += "...";
                 }
 
-                ctx.fillText(displayName, 300, 72);
+                ctx.fillText(displayName, 300, 72, 540);
 
-                // Light divider
+                // Divider
                 ctx.save();
                 ctx.globalAlpha = 0.25;
                 ctx.fillStyle = selectedColor;
@@ -354,7 +432,6 @@ function generateQR() {
                 ctx.arc(300, 390, 56, 0, Math.PI * 2);
                 ctx.clip();
 
-                // Crop image to fill circle
                 const cropSize = Math.min(profile.width, profile.height);
 
                 const sx = (profile.width - cropSize) / 2;
@@ -396,19 +473,19 @@ function generateQR() {
 
 function downloadQR() {
 
-    if (!finalCanvas) return;
+    if (!finalCanvas) {
+        return;
+    }
 
     const link = document.createElement("a");
 
     link.download = "My-QR-Code.png";
-
     link.href = finalCanvas.toDataURL("image/png");
 
     link.click();
 
 }
 
-// Create Another QR Code
 function createAnother() {
 
     document.getElementById("urlInput").value = "";
@@ -428,4 +505,5 @@ function createAnother() {
 
 </body>
 </html>
+
 
